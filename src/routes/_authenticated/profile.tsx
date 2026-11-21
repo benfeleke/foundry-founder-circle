@@ -11,7 +11,7 @@ export const Route = createFileRoute("/_authenticated/profile")({
 const FIELDS = ["full_name", "photo_url", "headline", "industry", "city", "country", "linkedin_url"] as const;
 
 function Profile() {
-  const [form, setForm] = useState<Record<string, string>>({});
+  const [form, setForm] = useState<{ [k: string]: string } & { company?: string; bio?: string; whatsapp?: string; visibility?: string; full_name?: string }>({});
   const [id, setId] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const [msg, setMsg] = useState("");
