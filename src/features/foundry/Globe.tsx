@@ -10,6 +10,7 @@ export const Globe = memo(function Globe({
   onPick,
   builders,
   industries,
+  phoneRegions = false,
 }: {
   locations: GlobeLocation[];
   selected: string;
@@ -17,6 +18,7 @@ export const Globe = memo(function Globe({
   onPick: (city: string) => void;
   builders: number;
   industries: number;
+  phoneRegions?: boolean;
 }) {
   const zone = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -85,7 +87,11 @@ export const Globe = memo(function Globe({
           ref={overlay}
           className="arc-canvas"
           role="img"
-          aria-label="Interactive globe of member-shared cities. The city filter provides keyboard access to each location."
+          aria-label={
+            phoneRegions
+              ? "Interactive globe connecting San Francisco to phone numbering regions"
+              : "Interactive globe of member-shared cities. The city filter provides keyboard access to each location."
+          }
         />
         <div className="globe-north" aria-hidden="true">
           N
@@ -100,9 +106,12 @@ export const Globe = memo(function Globe({
         <div className="stats-row">
           {(
             [
-              [builders, "Builders"],
-              [locations.length, "Mapped cities"],
-              [industries, "Industries"],
+              [builders, phoneRegions ? "Mapped numbers" : "Builders"],
+              [
+                locations.length - (phoneRegions ? 1 : 0),
+                phoneRegions ? "Phone regions" : "Mapped cities",
+              ],
+              [industries, phoneRegions ? "Unmapped members" : "Industries"],
             ] as const
           ).map(([count, label]) => (
             <div key={label}>
@@ -126,7 +135,8 @@ export const Globe = memo(function Globe({
             aria-pressed={lines}
             onClick={() => setLines(!lines)}
           >
-            <span className="control-dot" /> City connections
+            <span className="control-dot" />{" "}
+            {phoneRegions ? "Phone region connections" : "City connections"}
           </button>
           <button
             type="button"
