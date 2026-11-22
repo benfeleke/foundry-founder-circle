@@ -113,3 +113,4 @@
 }
 .max-w-3xl:has(> .hosted-roster) { max-width: 106rem; }
 .roster-import button { margin-left: 10px; padding: 4px 8px; border: 1px solid #dbcab8; border-radius: 5px; }
+.hosted-phone-state { align-self: flex-start; margin-top: 3px; }

@@ -11,6 +11,7 @@ export const Globe = memo(function Globe({
   builders,
   industries,
   phoneRegions = false,
+  usStates = false,
 }: {
   locations: GlobeLocation[];
   selected: string;
@@ -19,6 +20,7 @@ export const Globe = memo(function Globe({
   builders: number;
   industries: number;
   phoneRegions?: boolean;
+  usStates?: boolean;
 }) {
   const zone = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -56,8 +58,9 @@ export const Globe = memo(function Globe({
   }, [onPick]);
   useEffect(() => {
     controller.current?.update(locations);
-    controller.current?.focus(selected);
-  }, [locations, selected]);
+    if (usStates && !selected) controller.current?.center(39, -97);
+    else controller.current?.focus(selected);
+  }, [locations, selected, usStates]);
   useEffect(() => controller.current?.rotate(rotating), [rotating]);
   useEffect(() => controller.current?.setConnections(lines), [lines]);
 
@@ -109,7 +112,7 @@ export const Globe = memo(function Globe({
               [builders, phoneRegions ? "Mapped numbers" : "Builders"],
               [
                 locations.length - (phoneRegions ? 1 : 0),
-                phoneRegions ? "Phone regions" : "Mapped cities",
+                usStates ? "U.S. states" : phoneRegions ? "Phone regions" : "Mapped cities",
               ],
               [industries, phoneRegions ? "Unmapped members" : "Industries"],
             ] as const
@@ -157,7 +160,10 @@ export const Globe = memo(function Globe({
           <button
             type="button"
             className="control-pill"
-            onClick={() => controller.current?.reset()}
+            onClick={() => {
+              if (usStates) controller.current?.center(39, -97);
+              else controller.current?.reset();
+            }}
           >
             <Icon name="compass" small /> Reset view
           </button>

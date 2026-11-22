@@ -531,6 +531,13 @@ export function mountMarbleGlobe(
       }
       redraw();
     },
+    center(lat: number, lng: number) {
+      latitude = lat * RAD;
+      longitude = lng * RAD;
+      selected = "";
+      pauseUntil = performance.now() + 30000;
+      redraw();
+    },
     rotate(value: boolean) {
       autoRotate = value;
       lastTime = 0;
