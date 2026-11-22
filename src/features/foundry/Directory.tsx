@@ -20,6 +20,7 @@ import {
   type DirectoryView,
 } from "./search";
 import { Globe } from "./Globe";
+import { HostedRoster } from "./HostedRoster";
 import { Icon } from "./icons";
 
 export function Directory() {
@@ -28,7 +29,9 @@ export function Directory() {
     supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id ?? ""));
   }, []);
   return userId ? (
-    <Network userId={userId} />
+    <HostedRoster userId={userId}>
+      <Network userId={userId} />
+    </HostedRoster>
   ) : (
     <main className="directory-notice">Loading your account…</main>
   );
