@@ -5,6 +5,7 @@ import { Icon } from "./icons";
 import { readPrivateRoster, importPrivateRoster, type RosterMember } from "./private-roster-data";
 import { foundryQueries } from "./repository";
 import type { GlobeLocation } from "./search";
+import { usPhoneState } from "./us-phone-state";
 
 const hub = {
   key: "",
@@ -123,6 +124,8 @@ function Avatar({ member, large = false }: { member: RosterMember; large?: boole
 function Roster({ members }: { members: RosterMember[] }) {
   const [search, setSearch] = useState("");
   const [region, setRegion] = useState("");
+  const [stateName, setStateName] = useState("");
+  const usMode = region === "United States";
   const [selected, setSelected] = useState<RosterMember | null>(() => {
     const id = Number(new URLSearchParams(window.location.search).get("member"));
     return members[id - 1] ?? null;
@@ -130,12 +133,22 @@ function Roster({ members }: { members: RosterMember[] }) {
   const [panelHeight, setPanelHeight] = useState<number>();
   const canvasColumn = useRef<HTMLDivElement>(null);
   const profile = useRef<HTMLDialogElement>(null);
-  const selectRegion = useCallback(
-    (label: string) => setRegion(label === hub.label ? "" : label),
-    [],
+  function selectRegion(label: string) {
+    setRegion(label);
+    setStateName("");
+  }
+  const pickLocation = useCallback(
+    (key: string) => {
+      if (usMode) setStateName(key);
+      else selectRegion(key);
+    },
+    [usMode],
   );
-  const { regions, indexed, mapped } = useMemo(() => {
+  const { regions, states, indexed, mapped, usTotal, usMapped } = useMemo(() => {
     const points = new Map<string, GlobeLocation>();
+    const statePoints = new Map<string, GlobeLocation>();
+    let usTotal = 0;
+    let usMapped = 0;
     const indexed = [...members]
       .sort((a, b) => rank(a) - rank(b))
       .map((member) => {
@@ -151,14 +164,32 @@ function Roster({ members }: { members: RosterMember[] }) {
           point.count++;
           points.set(region.code, point);
         }
+        const state = usPhoneState(member.phone, region?.code);
+        if (region?.code === "US") usTotal++;
+        if (state) {
+          const point = statePoints.get(state.name) ?? {
+            key: state.name,
+            label: state.name,
+            lat: state.lat,
+            lng: state.lng,
+            count: 0,
+          };
+          point.count++;
+          statePoints.set(state.name, point);
+          usMapped++;
+        }
         return {
           member,
-          text: normalize(indexText(member).join(" ")),
+          state,
+          text: normalize(indexText([member, state]).join(" ")),
           phone: digits(member.phone || ""),
         };
       });
     return {
       indexed,
+      usTotal,
+      usMapped,
+      states: [hub, ...[...statePoints.values()].sort((a, b) => a.label.localeCompare(b.label))],
       regions: [hub, ...[...points.values()].sort((a, b) => a.label.localeCompare(b.label))],
       mapped: [...points.values()].reduce((total, point) => total + point.count, 0),
     };
@@ -179,23 +210,26 @@ function Roster({ members }: { members: RosterMember[] }) {
   const terms = normalize(search).split(" ").filter(Boolean);
   const phoneSearch = /^\+?[\d\s().-]+$/.test(search.trim()) ? digits(search) : "";
   const visible = indexed.filter(
-    ({ member, text, phone }) =>
+    ({ member, state, text, phone }) =>
       (!region || member.numberingRegion?.name === region) &&
+      (!stateName || state?.name === stateName) &&
       ((phoneSearch && phone.includes(phoneSearch)) || terms.every((term) => text.includes(term))),
   );
   const details = selected?.professional;
+  const selectedState = selected && usPhoneState(selected.phone, selected.numberingRegion?.code);
   return (
     <main className="foundry hosted-roster">
       <div className="dashboard hosted-roster-grid">
         <div ref={canvasColumn}>
           <Globe
-            locations={regions}
-            selected={region}
-            filterLabel={region}
-            onPick={selectRegion}
-            builders={mapped}
-            industries={members.length - mapped}
+            locations={usMode ? states : regions}
+            selected={usMode ? stateName : region}
+            filterLabel={usMode ? stateName || "U.S. states" : region}
+            onPick={pickLocation}
+            builders={usMode ? usMapped : mapped}
+            industries={usMode ? usTotal - usMapped : members.length - mapped}
             phoneRegions
+            usStates={usMode}
           />
         </div>
         <section
@@ -244,6 +278,19 @@ function Roster({ members }: { members: RosterMember[] }) {
                 ))}
               </select>
             </label>
+            {usMode && (
+              <label className="filter-field">
+                U.S. state{" "}
+                <select value={stateName} onChange={(event) => setStateName(event.target.value)}>
+                  <option value="">All states</option>
+                  {states.slice(1).map((point) => (
+                    <option key={point.key} value={point.key}>
+                      {point.label} ({point.count})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <p className="search-feedback" aria-live="polite">
               {visible.length} members
             </p>
@@ -254,7 +301,7 @@ function Roster({ members }: { members: RosterMember[] }) {
             role="region"
             aria-label="Foundry member results"
           >
-            {visible.map(({ member }) => (
+            {visible.map(({ member, state }) => (
               <button
                 className="member-card"
                 key={members.indexOf(member)}
@@ -268,6 +315,11 @@ function Roster({ members }: { members: RosterMember[] }) {
                     <span className="member-role">{member.professional.headline}</span>
                   )}
                   <span className="member-role">{member.phone ?? "Phone unavailable"}</span>
+                  {state && (
+                    <span className="microtag hosted-phone-state">
+                      {state.name} · {state.areaCode}
+                    </span>
+                  )}
                 </span>
               </button>
             ))}
@@ -337,6 +389,14 @@ function Roster({ members }: { members: RosterMember[] }) {
                 fields={[
                   ["WhatsApp phone number", selected.phone],
                   ["Phone numbering region", selected.numberingRegion?.name],
+                  ...(selectedState
+                    ? [
+                        ["U.S. area code", selectedState.name + " · " + selectedState.areaCode] as [
+                          string,
+                          ReactNode,
+                        ],
+                      ]
+                    : []),
                   [
                     "Professional profile",
                     details?.linkedin && (
